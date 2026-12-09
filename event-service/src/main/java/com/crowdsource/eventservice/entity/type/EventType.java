@@ -1,3 +1,3 @@
 package com.crowdsource.eventservice.entity.type;
 
-public enum EventType {VIRTUAL, PHYSICAL}
+public enum EventType {PHYSICAL, ONLINE}

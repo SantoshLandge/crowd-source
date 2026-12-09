@@ -1,18 +1,24 @@
 package com.crowdsource.eventservice.controller;
 
 import java.util.UUID;
-import com.crowdsource.eventservice.dto.CreateEvent;
-import com.crowdsource.eventservice.dto.EventResponse;
+
+import com.crowdsource.eventservice.dto.*;
+import com.crowdsource.eventservice.entity.type.EventCategory;
+import com.crowdsource.eventservice.entity.type.EventType;
 import com.crowdsource.eventservice.service.EventService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-import java.util.List;
 
 /**
  * Reached through the gateway as /api/v1/event/** (StripPrefix=1).
@@ -31,57 +37,70 @@ public class EventController {
     // ---- read ----------------------------------------------------------------
 
     @GetMapping
-    public List<EventResponse> listLive() {
-        return service.listLiveEvents();
+    @PreAuthorize("hasAuthority('read:event')")
+    public Page<EventCardResponse> listLive(
+            @RequestParam(required = false) EventCategory category,
+            @RequestParam(required = false) EventType eventType,
+            @RequestParam(required = false) String city,
+            @PageableDefault(size = 20, sort = "eventDate", direction = Sort.Direction.ASC) Pageable pageable) {
+        return service.listLiveEvents(category, eventType, city, pageable);
     }
 
     @GetMapping("/mine")
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
-    public List<EventResponse> mine() {
-        return service.listMyEvents();
+    public Page<EventCardResponse> mine(
+            @AuthenticationPrincipal String userId,
+            @PageableDefault(size = 20, sort = "eventDate", direction = Sort.Direction.ASC) Pageable pageable) {
+        return service.listMyEvents(userId, pageable);
     }
 
     @GetMapping("/{id}")
-    public EventResponse get(@PathVariable UUID id) {
+    @PreAuthorize("hasAuthority('read:event')")
+    public EventDetailResponse get(@PathVariable UUID id) {
         return service.getEvent(id);
     }
+
 
     // ---- organizer / admin -----------------------------------------------------
 
     @PostMapping
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
-    public ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEvent request) {
-        EventResponse created = service.createEvent(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
+    @PreAuthorize("hasAuthority('create:event')")
+    public ResponseEntity<EventDetailResponse> create(@AuthenticationPrincipal String userId, @Valid @RequestBody CreateEvent request) {
+        EventDetailResponse created = service.createEvent(userId, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
-    public EventResponse update(@PathVariable UUID id, @Valid @RequestBody CreateEvent request) {
+    @PreAuthorize("hasAuthority('update:event')")
+    public EventDetailResponse update(@PathVariable UUID id, @Valid @RequestBody CreateEvent request) {
         return service.updateEvent(id, request);
     }
 
     @PostMapping("/{id}/submit")
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
-    public EventResponse submit(@PathVariable UUID id) {
-        return service.submit(id);
+    @PreAuthorize("hasAuthority('update:event')")
+    public ResponseEntity<?> submit(@PathVariable UUID id) {
+        service.submit(id);
+        return ResponseEntity.accepted().build();
     }
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
-    public EventResponse approve(@PathVariable UUID id) {
-        return service.approve(id);
+    public EventDetailResponse approve(@PathVariable UUID id, @Valid @RequestBody EventReviewRequest request) {
+        return service.submitReview(id, request);
+    }
+
+    @PostMapping("/{id}/publish")
+    public EventDetailResponse publish(@PathVariable UUID id) {
+        return service.publish(id);
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
-    public EventResponse cancel(@PathVariable UUID id) {
+    public EventDetailResponse cancel(@PathVariable UUID id) {
         return service.cancel(id);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize(ORGANIZER_OR_ADMIN)
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
