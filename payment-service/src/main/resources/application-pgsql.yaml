@@ -1,0 +1,50 @@
+spring:
+
+  kafka:
+    bootstrap-servers: 127.0.0.1:9093
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+    consumer:
+      group-id: payment-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+
+  cashfree:
+    base-url: https://sandbox.cashfree.com/pg
+    client-id: ${CASHFREE_CLIENT_ID:your-sandbox-app-id}
+    client-secret: ${CASHFREE_CLIENT_SECRET:your-sandbox-secret-key}
+    api-version: 2026-01-01
+    return-url: ${CASHFREE_RETURN_URL:http://localhost:3000/payment/status?order_id={order_id}}
+
+  # PostgreSQL Database (Docker)
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/paymentdb}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+      idle-timeout: 60000      # close idle connections after 60s
+      max-lifetime: 300000     # recycle connections every 5m
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:devpassword}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  h2:
+    console:
+      enabled: false
+
+  sql:
+    init:
+      mode: never   # avoids duplicate insert errors on restart

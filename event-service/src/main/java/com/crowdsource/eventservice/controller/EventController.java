@@ -1,91 +1,135 @@
 package com.crowdsource.eventservice.controller;
 
-import com.crowdsource.eventservice.entity.Event;
-import com.crowdsource.eventservice.repository.EventRepository;
+import java.util.UUID;
+
+import com.crowdsource.eventservice.dto.*;
+import com.crowdsource.eventservice.entity.type.EventCategory;
+import com.crowdsource.eventservice.entity.type.EventType;
+import com.crowdsource.eventservice.service.EventService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.util.List;
+import java.net.URI;
 
-@Slf4j
+/**
+ * Reached through the gateway as /api/v1/event/** (StripPrefix=1).
+ * The {id}/capacity/** endpoints are internal: the gateway denies them for external callers and only
+ * registration-service calls them (forwarding the caller's signed identity headers).
+ */
 @RestController
 @RequestMapping("/v1/event")
 @RequiredArgsConstructor
 public class EventController {
 
-    private final EventRepository eventRepository;
+    private static final String ORGANIZER_OR_ADMIN = "hasAnyRole('ORGANIZER','ADMIN')";
+
+    private final EventService service;
+
+    // ---- read ----------------------------------------------------------------
 
     @GetMapping
-    public List<Event> getAllEvents() {
-        return eventRepository.findAll();
+    @PreAuthorize("hasAuthority('read:event')")
+    public Page<EventCardResponse> listLive(
+            @RequestParam(required = false) EventCategory category,
+            @RequestParam(required = false) EventType eventType,
+            @RequestParam(required = false) String city,
+            @PageableDefault(size = 20, sort = "eventDate", direction = Sort.Direction.ASC) Pageable pageable) {
+        return service.listLiveEvents(category, eventType, city, pageable);
     }
 
-    @PostMapping
-    public Event createEvent(@RequestBody Event event) {
-        event.setAvailableCapacity(event.getTotalCapacity());
-        event.setStatus("DRAFT");
-        return eventRepository.save(event);
+    @GetMapping("/mine")
+    public Page<EventCardResponse> mine(
+            @AuthenticationPrincipal String userId,
+            @PageableDefault(size = 20, sort = "eventDate", direction = Sort.Direction.ASC) Pageable pageable) {
+        return service.listMyEvents(userId, pageable);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Event> getEvent(@PathVariable Long id) {
-        return eventRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @PreAuthorize("hasAuthority('read:event')")
+    public EventDetailResponse get(@PathVariable UUID id) {
+        return service.getEvent(id);
+    }
+
+
+    // ---- organizer / admin -----------------------------------------------------
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('create:event')")
+    public ResponseEntity<EventDetailResponse> create(@AuthenticationPrincipal String userId, @Valid @RequestBody CreateEvent request) {
+        EventDetailResponse created = service.createEvent(userId, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('update:event')")
+    public EventDetailResponse update(@PathVariable UUID id, @Valid @RequestBody CreateEvent request) {
+        return service.updateEvent(id, request);
+    }
+
+    @PostMapping("/{id}/submit")
+    @PreAuthorize("hasAuthority('update:event')")
+    public ResponseEntity<?> submit(@PathVariable UUID id) {
+        service.submit(id);
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public EventDetailResponse approve(@PathVariable UUID id, @Valid @RequestBody EventReviewRequest request) {
+        return service.submitReview(id, request);
     }
 
     @PostMapping("/{id}/publish")
-    public ResponseEntity<?> publishEvent(@PathVariable Long id) {
-        Event event = eventRepository.findById(id).orElseThrow();
-        event.setStatus("PUBLISHED");
-        eventRepository.save(event);
-        return ResponseEntity.ok().build();
+    public EventDetailResponse publish(@PathVariable UUID id) {
+        return service.publish(id);
     }
+
+    @PostMapping("/{id}/cancel")
+    public EventDetailResponse cancel(@PathVariable UUID id) {
+        return service.cancel(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---- internal capacity API ---------------------------------------------------
 
     @GetMapping("/{id}/capacity")
-    public ResponseEntity<Integer> checkCapacity(@PathVariable Long id) {
-        Event event = eventRepository.findById(id).orElseThrow();
-        return ResponseEntity.ok(event.getAvailableCapacity());
+    public ResponseEntity<Integer> capacity(@PathVariable UUID id) {
+        return ResponseEntity.ok(service.availableCapacity(id));
     }
 
-    // HOLD capacity (temporary hold before payment)
-    @PostMapping("/{id}/capacity/hold")
-    public ResponseEntity<Void> holdCapacity(@PathVariable Long id, @RequestParam int quantity) {
-        Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Event not found"));
-
-        // Check if enough capacity
-        if (event.getAvailableCapacity() < quantity) {
-            throw new RuntimeException("Not enough capacity");
-        }
-
-        // For Sprint 1, we'll just validate
-        // In real implementation, you'd store the hold in Redis/DB
-        System.out.println("Holding " + quantity + " tickets for event: " + id);
-
+    @PostMapping("/{id}/capacity/reserve")
+    public ResponseEntity<Void> reserve(@PathVariable UUID id, @RequestParam int quantity) {
+        requirePositive(quantity);
+        service.reserveCapacity(id, quantity);
         return ResponseEntity.ok().build();
     }
 
-    // CONFIRM capacity (after successful payment)
-    @PostMapping("/{id}/capacity/confirm")
-    public ResponseEntity<Void> confirmCapacity(@PathVariable Long id, @RequestParam int quantity) {
-        int updated = eventRepository.reduceCapacity(id, quantity);
-
-        if (updated == 0) {
-            throw new RuntimeException("Failed to confirm capacity. Event might not have enough capacity.");
-        }
-
-        log.info("Confirmed {} tickets for event: {}", quantity, id);
-        return ResponseEntity.ok().build();
-    }
-
-    // RELEASE capacity (after cancellation)
     @PostMapping("/{id}/capacity/release")
-    public ResponseEntity<Void> releaseCapacity(@PathVariable Long id, @RequestParam int quantity) {
-        eventRepository.increaseCapacity(id, quantity);
-        log.info("Released {} tickets for event: {}", quantity, id);
+    public ResponseEntity<Void> release(@PathVariable UUID id, @RequestParam int quantity) {
+        requirePositive(quantity);
+        service.releaseCapacity(id, quantity);
         return ResponseEntity.ok().build();
+    }
+
+    private void requirePositive(int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("quantity must be >= 1");
+        }
     }
 }

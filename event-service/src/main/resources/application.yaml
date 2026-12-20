@@ -4,18 +4,27 @@ server:
 spring:
   application:
     name: event-service
+  profiles:
+    active: pgsql   # Change pgsql 'dev' to switch to PostgreSQL
 
-  # H2 Database (local dev only)
+  #  http://localhost:8003/h2-console
   datasource:
-    url: jdbc:h2:mem:eventdb      # In-memory H2
+    url: jdbc:h2:mem:eventdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
     driver-class-name: org.h2.Driver
     username: sa
     password:
 
   jpa:
+    #    properties:
+    #      jakarta.persistence.schema-generation.scripts.action: create
+    #      jakarta.persistence.schema-generation.scripts.create-target: src/main/resources/db/migration/V1__init_schema.sql
+    #      jakarta.persistence.schema-generation.create-source: metadata
+    #      hibernate.hbm2ddl.delimiter: ";"
+
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
+    open-in-view: false
   h2:
     console:
       enabled: true
@@ -25,17 +34,35 @@ spring:
     init:
       mode: always
 
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          jwk-set-uri: http://localhost:8002/.well-known/jwks.json
-          jws-algorithms: ES256
+  data:
+    redis:
+      host: localhost
+      port: 6379
+    cache:
+      redis:
+        time-to-live: 600000 # Applies only to @Cacheable annotations
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: event-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+
+# No JWT handling here: the gateway validates the token and forwards HMAC-signed identity headers.
+security:
+  shared:
+    gateway-secret: ${GATEWAY_SHARED_SECRET:dev-only-gateway-secret-change-me-0123456789}
 
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
 
 management:
   endpoints:
@@ -44,4 +71,4 @@ management:
         include: health, info
   endpoint:
     health:
-      show-details: always
+      show-details: never

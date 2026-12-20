@@ -1,28 +1,45 @@
 package com.crowdsource.eventservice.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.util.UUID;
+
 @Entity
-@Table(name = "event_details")
-@Data
+@Getter
+@Setter
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@Table(name = "event_details")
 public class EventDetails {
 
     @Id
-    private Long eventId;  // Matches Event.id
+    private UUID eventId;
 
-    private String imageUrl;
+    @OneToOne(fetch = FetchType.LAZY)
+    @MapsId
+    @JoinColumn(name = "event_id")
+    private Event event;
 
-    @JdbcTypeCode(SqlTypes.JSON)  // Dynamic metadata (Jmix-like)
-    private String metadata;  // {"tags": [], "agenda": []}
+    @Column(length = 2000)
+    private String description;
+
+    // Populated when eventType == ONLINE
+    @Column(length = 500)
+    private String meetingUrl;
+
+    @Column(length = 500)
+    private String accessInstructions;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+//    @Column(name = "metadata")
+    @Column(columnDefinition = "jsonb")
+    private String metadata;
+
+    @Column(length = 500)
+    private String rejectionReason;
+
 }

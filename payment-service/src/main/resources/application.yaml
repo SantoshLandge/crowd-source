@@ -1,6 +1,11 @@
+server:
+  port: 8004
+
 spring:
   application:
     name: payment-service
+  profiles:
+    active: pgsql   # Change pgsql 'dev' to switch to PostgreSQL
 
   datasource:
     url: jdbc:h2:mem:paymentdb
@@ -11,7 +16,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
+    open-in-view: false
   h2:
     console:
       enabled: true
@@ -21,17 +27,17 @@ spring:
     init:
       mode: always
 
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          jwk-set-uri: http://localhost:8002/.well-known/jwks.json
-          jws-algorithms: ES256
+security:
+  shared:
+    gateway-secret: ${GATEWAY_SHARED_SECRET:dev-only-gateway-secret-change-me-0123456789}
+    # Paths (as seen by this service, i.e. after the gateway's StripPrefix) that need no authentication
+    public-paths:
+      - /webhooks/payment
 
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
 
 management:
   endpoints:
@@ -40,4 +46,4 @@ management:
         include: health, info
   endpoint:
     health:
-      show-details: always
+      show-details: never

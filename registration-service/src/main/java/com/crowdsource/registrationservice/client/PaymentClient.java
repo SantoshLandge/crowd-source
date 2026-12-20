@@ -1,18 +1,46 @@
 package com.crowdsource.registrationservice.client;
 
-import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import java.util.UUID;
+import com.crowdsource.registrationservice.dto.PaymentResult;
+import com.crowdsource.registrationservice.exception.UpstreamServiceException;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 
-@FeignClient(name = "payment-service")
-public interface PaymentClient {
+@Component
+public class PaymentClient {
 
-    @PostMapping("/v1/payments/process")
-    String processPayment(@RequestParam String registrationId, @RequestParam BigDecimal amount);
+    private final RestClient client;
 
-    @PostMapping("/v1/payments/refund/{paymentId}")
-    void processRefund(@PathVariable("paymentId") String paymentId);
+    public PaymentClient(@LoadBalanced RestClient.Builder builder) {
+        this.client = builder.clone().baseUrl("http://payment-service").build();
+    }
+
+    public record PaymentIntentRequest(UUID registrationId, UUID lockId, BigDecimal amount) {}
+    public record PaymentIntentResponse(UUID paymentId, String clientSecret, String paymentUrl) {}
+
+    /** Phase B (Step 12): Create a payment intent/checkout session in payment-service. */
+    public PaymentIntentResponse createIntent(UUID registrationId, UUID lockId, BigDecimal amount) {
+        try {
+            return client.post()
+                    .uri("/internal/payments/intent")
+                    .body(new PaymentIntentRequest(registrationId, lockId, amount))
+                    .retrieve()
+                    .body(PaymentIntentResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamServiceException("payment-service createIntent failed", e);
+        }
+    }
+
+    public void refund(UUID paymentId) {
+        try {
+            client.post().uri("/v1/payments/refund/{id}", paymentId).retrieve().toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new UpstreamServiceException("payment-service call failed", e);
+        }
+    }
 }
