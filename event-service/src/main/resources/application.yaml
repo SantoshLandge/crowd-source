@@ -34,6 +34,26 @@ spring:
     init:
       mode: always
 
+  data:
+    redis:
+      host: localhost
+      port: 6379
+    cache:
+      redis:
+        time-to-live: 600000 # Applies only to @Cacheable annotations
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: event-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+
 # No JWT handling here: the gateway validates the token and forwards HMAC-signed identity headers.
 security:
   shared:

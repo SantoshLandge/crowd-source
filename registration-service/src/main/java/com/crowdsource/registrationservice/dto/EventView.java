@@ -1,6 +1,7 @@
 package com.crowdsource.registrationservice.dto;
 
 import java.util.UUID;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)

@@ -11,29 +11,11 @@ jwt:
 spring:
   application:
     name: user-service
-
-  # H2 Database (local dev only)
-  datasource:
-    url: jdbc:h2:mem:userdb
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+  profiles:
+    active: pgsql   # Change to 'dev' to switch to PostgreSQL
 
   jpa:
-    hibernate:
-      ddl-auto: create
-    show-sql: false
     open-in-view: false
-    defer-datasource-initialization: true   # run data.sql after Hibernate created the schema
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-
-  sql:
-    init:
-      mode: always
-      data-locations: classpath:data.sql
 
 security:
   shared:

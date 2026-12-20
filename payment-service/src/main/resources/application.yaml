@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: payment-service
+  profiles:
+    active: pgsql   # Change pgsql 'dev' to switch to PostgreSQL
 
   datasource:
     url: jdbc:h2:mem:paymentdb
@@ -28,6 +30,9 @@ spring:
 security:
   shared:
     gateway-secret: ${GATEWAY_SHARED_SECRET:dev-only-gateway-secret-change-me-0123456789}
+    # Paths (as seen by this service, i.e. after the gateway's StripPrefix) that need no authentication
+    public-paths:
+      - /webhooks/payment
 
 eureka:
   client:

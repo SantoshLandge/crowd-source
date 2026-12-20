@@ -121,4 +121,24 @@ public class SharedGatewayHeaderFilter extends OncePerRequestFilter {
         String expected = GatewaySignature.sign(secret, userId, username, authorities, timestamp);
         return GatewaySignature.matches(expected, signature.trim());
     }
+
+    /*
+    // Option A: Direct Header Extraction (Easiest)
+    @GetMapping("/my-events")
+    public ResponseEntity<List<Event>> getMyEvents(@RequestHeader("X-User-Id") String userId) {
+        return ResponseEntity.ok(eventService.findAllByUserId(userId));
+    }
+
+    // Option B: Spring Security Annotation (Cleanest)
+    // Since we passed userId as the primary principal, @AuthenticationPrincipal maps it out directly:
+    @GetMapping("/my-events")
+    public ResponseEntity<List<Event>> getMyEvents(@AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(eventService.findAllByUserId(userId));
+    }
+
+    // Option C: Imperative Code (For Service layers)
+    // If you need to fetch the logged-in user's ID inside a deeply nested Service bean where HTTP headers aren't accessible:
+    String currentUserId = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();*/
+
+
 }

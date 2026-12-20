@@ -20,19 +20,19 @@ public class PaymentClient {
         this.client = builder.clone().baseUrl("http://payment-service").build();
     }
 
-    /** Idempotent per registrationId on the payment side. HTTP 402 is a normal "payment declined" result. */
-    public PaymentResult process(UUID registrationId, BigDecimal amount) {
+    public record PaymentIntentRequest(UUID registrationId, UUID lockId, BigDecimal amount) {}
+    public record PaymentIntentResponse(UUID paymentId, String clientSecret, String paymentUrl) {}
+
+    /** Phase B (Step 12): Create a payment intent/checkout session in payment-service. */
+    public PaymentIntentResponse createIntent(UUID registrationId, UUID lockId, BigDecimal amount) {
         try {
             return client.post()
-                    .uri("/v1/payments/process?registrationId={r}&amount={a}", registrationId, amount.toPlainString())
-                    .retrieve().body(PaymentResult.class);
-        } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().value() == 402) {
-                return new PaymentResult(null, null, "FAILED");
-            }
-            throw new UpstreamServiceException("payment-service rejected the request: " + e.getStatusCode(), e);
+                    .uri("/internal/payments/intent")
+                    .body(new PaymentIntentRequest(registrationId, lockId, amount))
+                    .retrieve()
+                    .body(PaymentIntentResponse.class);
         } catch (RestClientException e) {
-            throw new UpstreamServiceException("payment-service call failed", e);
+            throw new UpstreamServiceException("payment-service createIntent failed", e);
         }
     }
 

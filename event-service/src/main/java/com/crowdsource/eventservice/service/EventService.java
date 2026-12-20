@@ -227,7 +227,7 @@ public class EventService {
     @Transactional
     public void reserveCapacity(UUID id, int quantity) {
         find(id);
-        if (eventRepository.reduceCapacity(id, quantity) == 0) {
+        if (eventRepository.decrementAvailableSeats(id, quantity) == 0) {
             throw new InsufficientCapacityException("Not enough capacity (or event is not open for registration)");
         }
         log.info("Reserved {} seats for event {}", quantity, id);
@@ -236,7 +236,7 @@ public class EventService {
     @Transactional
     public void releaseCapacity(UUID id, int quantity) {
         find(id);
-        if (eventRepository.increaseCapacity(id, quantity) == 0) {
+        if (eventRepository.incrementAvailableSeats(id, quantity) == 0) {
             throw new InvalidEventStateException("Cannot release " + quantity + " seats: would exceed total capacity");
         }
         log.info("Released {} seats for event {}", quantity, id);

@@ -32,7 +32,8 @@ public class JwtUtil {
     public static final String ACCESS_COOKIE = "access_token";
     public static final String REFRESH_COOKIE = "refresh_token";
 
-    public static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(15);
+//    public static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(15);
+    public static final Duration ACCESS_TOKEN_TTL = Duration.ofDays(7);
     public static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
     /** Key id published in the JWKS endpoint (JwksController) and set in every token header. */

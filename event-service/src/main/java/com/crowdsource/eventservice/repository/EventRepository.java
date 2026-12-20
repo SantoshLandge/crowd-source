@@ -61,12 +61,12 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     @Query("UPDATE Event e SET e.availableCapacity = e.availableCapacity - :quantity " +
             "WHERE e.id = :eventId AND e.status = com.crowdsource.eventservice.entity.type.EventStatus.LIVE " +
             "AND e.availableCapacity >= :quantity")
-    int reduceCapacity(@Param("eventId") UUID eventId, @Param("quantity") int quantity);
+    int decrementAvailableSeats(@Param("eventId") UUID eventId, @Param("quantity") int quantity);
 
     /** Atomic increment, never beyond the total capacity. Returns 0 if that would exceed it. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional
     @Query("UPDATE Event e SET e.availableCapacity = e.availableCapacity + :quantity " +
             "WHERE e.id = :eventId AND e.availableCapacity + :quantity <= e.totalCapacity")
-    int increaseCapacity(@Param("eventId") UUID eventId, @Param("quantity") int quantity);
+    int incrementAvailableSeats(@Param("eventId") UUID eventId, @Param("quantity") int quantity);
 }

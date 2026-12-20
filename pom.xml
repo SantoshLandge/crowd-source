@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>common-events</module>
         <module>security-shared-utility</module>
         <module>eureka-server</module>
         <module>user-service</module>

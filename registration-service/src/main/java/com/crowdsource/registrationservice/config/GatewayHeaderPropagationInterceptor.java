@@ -6,6 +6,7 @@ import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -15,6 +16,7 @@ import java.io.IOException;
  * Forwards the caller's signed gateway identity headers to downstream services, so event-service and
  * payment-service authorize the call as the original end user (the signature stays valid for the clock-skew window).
  */
+@Component
 public class GatewayHeaderPropagationInterceptor implements ClientHttpRequestInterceptor {
 
     @Override
